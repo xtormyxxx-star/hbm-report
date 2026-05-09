@@ -1,0 +1,366 @@
+<!-- Chosen Palette: Warm Neutrals & Muted Earth Tones (Background: #fdfbf7, Accents: #8c7a6b, #a3b18a, #d4a373, #6b705c) -->
+<!-- Application Structure Plan: The SPA is structured as an interactive dashboard with three main functional tabs: "시장 개요" (Market Overview), "기술 동향" (Technology Trends), and "HBM 수요 시뮬레이터" (Demand Simulator). This tabbed architecture prevents information overload and allows users to explore specific aspects of the report at their own pace. The 'Simulator' provides a hands-on experience, letting users adjust AI model parameters to see the direct impact on HBM requirements, transforming passive reading into active learning. -->
+<!-- Visualization & Content Choices: 
+1. AI Market Size -> Goal: Change -> Bar Chart (Chart.js) -> Shows clear year-over-year growth magnitude.
+2. Market Share -> Goal: Compare -> Doughnut Chart (Chart.js) -> Effectively displays the oligopolistic structure.
+3. Generation Shift -> Goal: Compare/Change -> Stacked Bar (Chart.js) -> Illustrates the rapid transition across HBM generations over time.
+4. Capacity per GPU -> Goal: Change -> Line Chart (Chart.js) -> Highlights the exponential trajectory of memory capacity needs.
+5. Simulator -> Goal: Inform/Interactive -> HTML Range Input & Dynamic DOM Update -> Allows users to directly interact with the core premise of the report (Model Size = Memory Demand). NO SVG/Mermaid used. -->
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 반도체와 HBM 수요 분석 뎁스 리포트</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background-color: #fdfbf7;
+            color: #292524;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 35vh;
+            max-height: 400px;
+        }
+        @media (max-width: 768px) {
+            .chart-container {
+                height: 300px;
+            }
+        }
+        .tab-btn.active {
+            border-bottom: 2px solid #8c7a6b;
+            color: #8c7a6b;
+            font-weight: 600;
+        }
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.4s ease-in-out;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: #8c7a6b;
+            cursor: pointer;
+            margin-top: -8px;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #e7e5e4;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        
+        <header class="mb-12 text-center md:text-left border-b border-stone-200 pb-8">
+            <h1 class="text-4xl font-bold text-stone-800 tracking-tight mb-4">AI 반도체 시장 성장에 따른 HBM 수요 변화 분석</h1>
+            <p class="text-lg text-stone-600 max-w-3xl leading-relaxed">
+                생성형 AI 모델의 고도화는 메모리 대역폭의 한계(Memory Wall)를 시험하고 있습니다. 본 인터랙티브 리포트는 고대역폭 메모리(HBM)가 어떻게 AI 반도체의 병목 현상을 해소하고 있는지, 그리고 향후 수요 지형이 어떻게 재편될 것인지를 다각도에서 조명합니다.
+            </p>
+        </header>
+
+        <nav class="flex space-x-8 border-b border-stone-200 mb-8 overflow-x-auto">
+            <button onclick="switchTab('overview')" id="btn-overview" class="tab-btn active pb-4 text-stone-500 hover:text-stone-800 whitespace-nowrap text-lg transition-colors">시장 개요</button>
+            <button onclick="switchTab('trends')" id="btn-trends" class="tab-btn pb-4 text-stone-500 hover:text-stone-800 whitespace-nowrap text-lg transition-colors">기술 동향</button>
+            <button onclick="switchTab('simulator')" id="btn-simulator" class="tab-btn pb-4 text-stone-500 hover:text-stone-800 whitespace-nowrap text-lg transition-colors">HBM 수요 시뮬레이터</button>
+        </nav>
+
+        <main>
+            <section id="overview" class="tab-content active">
+                <div class="mb-8">
+                    <h2 class="text-2xl font-semibold text-stone-800 mb-2">시장 팽창과 공급망 구조</h2>
+                    <p class="text-stone-600">AI 가속기 시장의 폭발적인 성장은 HBM의 전례 없는 수요를 견인하고 있습니다. 이 섹션에서는 글로벌 AI 반도체 시장의 예상 규모와 현재 HBM 시장을 주도하는 주요 공급사들의 점유율 현황을 살펴봅니다.</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100">
+                        <h3 class="text-xl font-medium text-stone-700 mb-4">글로벌 AI 반도체 시장 규모 추이</h3>
+                        <div class="chart-container">
+                            <canvas id="marketGrowthChart"></canvas>
+                        </div>
+                        <p class="text-sm text-stone-500 mt-4 text-center">단위: 억 달러 / 연평균 성장률(CAGR) 30% 상회 예상</p>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100">
+                        <h3 class="text-xl font-medium text-stone-700 mb-4">2024년 글로벌 HBM 시장 점유율</h3>
+                        <div class="chart-container">
+                            <canvas id="marketShareChart"></canvas>
+                        </div>
+                        <p class="text-sm text-stone-500 mt-4 text-center">선두 2개사가 전체 시장의 약 90% 이상을 과점하는 구조</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="trends" class="tab-content">
+                <div class="mb-8">
+                    <h2 class="text-2xl font-semibold text-stone-800 mb-2">세대교체와 물리적 용량의 진화</h2>
+                    <p class="text-stone-600">HBM은 단순히 생산량만 늘어나는 것이 아닙니다. 더 높은 대역폭을 향한 세대교체가 매우 빠른 주기로 일어나고 있으며, 단일 AI 가속기에 탑재되는 절대적인 메모리 용량 또한 수직 상승하고 있습니다. 아래 지표를 통해 기술 진화의 속도를 확인하십시오.</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100">
+                        <h3 class="text-xl font-medium text-stone-700 mb-4">세대별 HBM 시장 비중 변화</h3>
+                        <div class="chart-container">
+                            <canvas id="generationChart"></canvas>
+                        </div>
+                        <p class="text-sm text-stone-500 mt-4 text-center">HBM3E의 급격한 주력 제품화 및 HBM4 조기 도입 전망</p>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100">
+                        <h3 class="text-xl font-medium text-stone-700 mb-4">AI 가속기(GPU) 당 평균 HBM 탑재량</h3>
+                        <div class="chart-container">
+                            <canvas id="capacityChart"></canvas>
+                        </div>
+                        <p class="text-sm text-stone-500 mt-4 text-center">단일 칩 기준 탑재 용량 추이 (단위: GB)</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="simulator" class="tab-content">
+                <div class="mb-8">
+                    <h2 class="text-2xl font-semibold text-stone-800 mb-2">인터랙티브 파라미터-메모리 시뮬레이터</h2>
+                    <p class="text-stone-600">AI 모델의 매개변수(Parameter) 크기가 커질수록 추론에 필요한 최소 VRAM(비디오 메모리) 요구량은 급증합니다. 아래 슬라이더를 움직여 모델 크기에 따른 대략적인 HBM 요구량의 변화를 직접 시뮬레이션해 보십시오. (FP16 정밀도 기준 단순 추정치)</p>
+                </div>
+
+                <div class="bg-white p-8 rounded-xl shadow-sm border border-stone-100 max-w-4xl mx-auto">
+                    
+                    <div class="mb-10">
+                        <label for="paramSlider" class="flex justify-between items-center mb-4">
+                            <span class="text-lg font-medium text-stone-700">AI 모델 파라미터 크기 조정</span>
+                            <span class="text-2xl font-bold text-[#8c7a6b]" id="paramValueDisplay">70 B</span>
+                        </label>
+                        <input type="range" id="paramSlider" min="7" max="1000" value="70" step="1">
+                        <div class="flex justify-between text-xs text-stone-400 mt-2">
+                            <span>7B (소형 모델)</span>
+                            <span>1000B (초거대 모델)</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8">
+                        <div class="bg-[#fdfbf7] p-6 rounded-lg border border-[#e7e5e4] flex flex-col justify-center items-center text-center transition-all duration-300">
+                            <span class="text-sm text-stone-500 mb-2">추론(Inference) 최소 요구 HBM 용량</span>
+                            <span class="text-4xl font-bold text-[#a3b18a]" id="hbmRequirementDisplay">140 GB</span>
+                            <span class="text-xs text-stone-400 mt-3">모델 가중치 로드 기준 (FP16)</span>
+                        </div>
+                        
+                        <div class="bg-[#fdfbf7] p-6 rounded-lg border border-[#e7e5e4] flex flex-col justify-center items-center text-center transition-all duration-300">
+                            <span class="text-sm text-stone-500 mb-2">필요 80GB GPU(H100 급) 수량</span>
+                            <span class="text-4xl font-bold text-[#d4a373]" id="gpuRequirementDisplay">2 개</span>
+                            <span class="text-xs text-stone-400 mt-3">KV 캐시 메모리 등 추가 여유분 고려 시 증가</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        function wrapLabels(labels) {
+            return labels.map(label => {
+                if (label.length <= 16) return label;
+                const words = label.split(' ');
+                let lines = [];
+                let currentLine = '';
+                for (let i = 0; i < words.length; i++) {
+                    let word = words[i];
+                    if ((currentLine + word).length > 16) {
+                        if (currentLine.trim() !== '') lines.push(currentLine.trim());
+                        currentLine = word + ' ';
+                    } else {
+                        currentLine += word + ' ';
+                    }
+                }
+                if (currentLine.trim() !== '') lines.push(currentLine.trim());
+                return lines;
+            });
+        }
+
+        const chartTooltipConfig = {
+            tooltip: {
+                backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                titleColor: '#292524',
+                bodyColor: '#57534e',
+                borderColor: '#e7e5e4',
+                borderWidth: 1,
+                callbacks: {
+                    title: function(tooltipItems) {
+                        const item = tooltipItems[0];
+                        let label = item.chart.data.labels[item.dataIndex];
+                        if (Array.isArray(label)) {
+                            return label.join(' ');
+                        } else {
+                            return label;
+                        }
+                    }
+                }
+            },
+            legend: {
+                labels: {
+                    color: '#57534e',
+                    font: { family: "'Helvetica Neue', Arial, sans-serif" }
+                }
+            }
+        };
+
+        const gridOptions = {
+            color: '#f5f5f4',
+            drawBorder: false
+        };
+
+        const tickOptions = {
+            color: '#a8a29e',
+            font: { family: "'Helvetica Neue', Arial, sans-serif" }
+        };
+
+        let marketGrowthChartInst, marketShareChartInst, generationChartInst, capacityChartInst;
+
+        function initCharts() {
+            const ctxMarket = document.getElementById('marketGrowthChart').getContext('2d');
+            marketGrowthChartInst = new Chart(ctxMarket, {
+                type: 'bar',
+                data: {
+                    labels: wrapLabels(['2022', '2023', '2024 (E)', '2025 (E)', '2026 (E)']),
+                    datasets: [{
+                        label: '시장 규모 (억 달러)',
+                        data: [410, 530, 780, 1050, 1380],
+                        backgroundColor: '#a3b18a',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    plugins: chartTooltipConfig,
+                    scales: {
+                        y: { grid: gridOptions, ticks: tickOptions },
+                        x: { grid: { display: false }, ticks: tickOptions }
+                    }
+                }
+            });
+
+            const ctxShare = document.getElementById('marketShareChart').getContext('2d');
+            marketShareChartInst = new Chart(ctxShare, {
+                type: 'doughnut',
+                data: {
+                    labels: wrapLabels(['SK 하이닉스', '삼성전자', '마이크론']),
+                    datasets: [{
+                        data: [52, 39, 9],
+                        backgroundColor: ['#8c7a6b', '#d4a373', '#6b705c'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    plugins: chartTooltipConfig,
+                    cutout: '70%'
+                }
+            });
+
+            const ctxGen = document.getElementById('generationChart').getContext('2d');
+            generationChartInst = new Chart(ctxGen, {
+                type: 'bar',
+                data: {
+                    labels: wrapLabels(['2023', '2024', '2025', '2026']),
+                    datasets: [
+                        { label: 'HBM2/2E', data: [45, 10, 2, 0], backgroundColor: '#e7e5e4' },
+                        { label: 'HBM3', data: [50, 45, 15, 5], backgroundColor: '#d4a373' },
+                        { label: 'HBM3E', data: [5, 45, 73, 55], backgroundColor: '#8c7a6b' },
+                        { label: 'HBM4', data: [0, 0, 10, 40], backgroundColor: '#6b705c' }
+                    ]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    plugins: chartTooltipConfig,
+                    scales: {
+                        x: { stacked: true, grid: { display: false }, ticks: tickOptions },
+                        y: { stacked: true, grid: gridOptions, ticks: tickOptions, max: 100 }
+                    }
+                }
+            });
+
+            const ctxCap = document.getElementById('capacityChart').getContext('2d');
+            capacityChartInst = new Chart(ctxCap, {
+                type: 'line',
+                data: {
+                    labels: wrapLabels(['A100 (2020)', 'H100 (2022)', 'B200 (2024)']),
+                    datasets: [{
+                        label: '메모리 용량 (GB)',
+                        data: [80, 80, 192],
+                        borderColor: '#8c7a6b',
+                        backgroundColor: 'rgba(140, 122, 107, 0.1)',
+                        borderWidth: 3,
+                        pointBackgroundColor: '#8c7a6b',
+                        pointRadius: 6,
+                        fill: true,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    plugins: chartTooltipConfig,
+                    scales: {
+                        y: { grid: gridOptions, ticks: tickOptions, min: 0 },
+                        x: { grid: { display: false }, ticks: tickOptions }
+                    }
+                }
+            });
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById(tabId).classList.add('active');
+            document.getElementById('btn-' + tabId).classList.add('active');
+        }
+
+        function setupSimulator() {
+            const slider = document.getElementById('paramSlider');
+            const paramDisplay = document.getElementById('paramValueDisplay');
+            const hbmDisplay = document.getElementById('hbmRequirementDisplay');
+            const gpuDisplay = document.getElementById('gpuRequirementDisplay');
+
+            slider.addEventListener('input', function(e) {
+                const paramsBillion = parseInt(e.target.value);
+                paramDisplay.textContent = paramsBillion + ' B';
+                
+                const requiredGB = paramsBillion * 2; 
+                hbmDisplay.textContent = requiredGB.toLocaleString() + ' GB';
+                
+                const gpusNeeded = Math.ceil(requiredGB / 80);
+                gpuDisplay.textContent = gpusNeeded.toLocaleString() + ' 개';
+            });
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            setupSimulator();
+        });
+    </script>
+</body>
+</html>
